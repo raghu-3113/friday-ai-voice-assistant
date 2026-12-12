@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Friday · Voice assistant</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true" class="mark">
+        <path d="M8 16v4m5-10v16m5-20v24m5-18v12m5-9v6"/>
+      </svg>Friday
+    </div>
+    <nav aria-label="Session controls">
+      <button id="sound" aria-pressed="false" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+        <span id="soundLabel">Voice off</span>
+      </button>
+      <button id="reset" title="Clear this conversation" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Reset
+      </button>
+      <button id="info" aria-label="Setup and privacy" title="Setup and privacy">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+      </button>
+    </nav>
+  </header>
+  <main>
+    <section id="welcome" aria-labelledby="intro">
+      <svg id="wave" viewBox="0 0 660 148" aria-hidden="true"></svg>
+      <h1 id="intro">Hello, I’m Friday<span>.</span></h1>
+      <p id="hint">Connecting to your local assistant…</p>
+      <div class="suggestions">
+        <button data-prompt="What time is it?" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Local time
+        </button>
+        <button data-prompt="What's today's date?" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 11h18"/></svg>Today’s date
+        </button>
+        <button data-prompt="What can you do?" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg>Commands
+        </button>
+      </div>
+    </section>
+    <section id="log" role="log" aria-label="Conversation" tabindex="0" hidden></section>
+    <div class="dock">
+      <div class="meta">
+        <span id="mode">Connecting</span>
+        <span id="state" role="status"></span>
+      </div>
+      <p id="error" role="alert"></p>
+      <form>
+        <button type="button" id="mic" aria-label="Dictate using Google speech recognition" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>
+        </button>
+        <input id="message" aria-label="Message Friday" placeholder="Message Friday…" maxlength="1200" autocomplete="off" disabled>
+        <button id="send" aria-label="Send message" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+        </button>
+      </form>
+      <p id="notice">Session memory stays until reset or server shutdown.</p>
+    </div>
+  </main>
+  <dialog id="details" aria-labelledby="privacy">
+    <h2 id="privacy">Setup &amp; privacy</h2>
+    <p>Use one tab on the computer running Friday. All tabs share memory. Reloading hides the transcript but keeps session memory. Reset clears both here.</p>
+    <p><strong>Microphone</strong> records on the server computer for up to 15 seconds and sends audio to Google. Review the words before sending.</p>
+    <p><strong>AI answers</strong> send general questions and up to eight earlier AI exchanges to Groq when GROQ_API_KEY is set.</p>
+    <p><strong>Voice</strong> sends replies to Deepgram when enabled. Set DEEPGRAM_API_KEY and restart to use it. Local reset cannot erase data held by providers.</p>
+    <button id="close">Done</button>
+  </dialog>
+</body>
+</html>
