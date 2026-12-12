@@ -99,6 +99,8 @@ The Python session matches complete commands before sending other questions to t
 
 ## Verification
 
+Install the full dependencies before running the Python suite.
+
 ```bash
 python -m unittest discover -s tests -v
 python -m pip install "playwright>=1.50,<2"

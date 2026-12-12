@@ -5,6 +5,8 @@ from importlib.util import find_spec
 
 from config import AssistantError
 
+# The library's legacy recognizer defaults to an unencrypted URL.
+GOOGLE_ENDPOINT = "https://www.google.com/speech-api/v2/recognize"
 WAKE = re.compile(r"^(?:hey[ ,]+)?(?:friday|jarvis)\b[\s,.:!?-]*", re.I)
 
 
@@ -40,10 +42,12 @@ class Listener:
                     self.recognizer.adjust_for_ambient_noise(source, duration=0.5)
                     self.calibrated = True
                 audio = self.recognizer.listen(source, timeout=5, phrase_time_limit=15)
-            return self.recognizer.recognize_google(audio, language="en-US").strip()
+            return self.recognizer.recognize_google(
+                audio, language="en-US", endpoint=GOOGLE_ENDPOINT
+            ).strip()
         except (sr.WaitTimeoutError, sr.UnknownValueError):
             return ""
-        except (sr.RequestError, TimeoutError, ValueError):
+        except (sr.RequestError, TimeoutError, ValueError, LookupError):
             raise AssistantError("Speech recognition failed. Check your network or type instead.") from None
         except (AttributeError, OSError, AssertionError):
             raise AssistantError("Audio input failed. Check your microphone or type instead.") from None

@@ -78,3 +78,37 @@ class ServiceTests(unittest.TestCase):
             speak("Hello", "example")
         stream.close.assert_called_once()
         player.terminate.assert_called_once()
+
+
+class RecognitionTests(unittest.TestCase):
+    def setUp(self):
+        import speech_recognition as sr
+        from wake_word import Listener
+
+        self.sr = sr
+        with patch.object(sr, "Microphone"), patch.object(sr, "Recognizer", autospec=True):
+            self.listener = Listener()
+        self.recognizer = self.listener.recognizer
+
+    def test_encrypted_endpoint_and_calibration(self):
+        self.recognizer.recognize_google.return_value = " Hello "
+        for _ in range(2):
+            self.assertEqual(self.listener.listen(), "Hello")
+        self.recognizer.adjust_for_ambient_noise.assert_called_once()
+        self.assertEqual(self.recognizer.listen.call_args.kwargs, {"timeout": 5, "phrase_time_limit": 15})
+        self.assertEqual(self.recognizer.operation_timeout, 10)
+        self.assertTrue(self.recognizer.recognize_google.call_args.kwargs["endpoint"].startswith("https://"))
+
+    def test_silence_and_unclear_audio(self):
+        self.recognizer.listen.side_effect = self.sr.WaitTimeoutError()
+        self.assertEqual(self.listener.listen(), "")
+        self.recognizer.recognize_google.assert_not_called()
+        self.recognizer.listen.side_effect = None
+        self.recognizer.recognize_google.side_effect = self.sr.UnknownValueError()
+        self.assertEqual(self.listener.listen(), "")
+
+    def test_recognition_errors_hide_details(self):
+        self.recognizer.recognize_google.side_effect = self.sr.RequestError("private")
+        with self.assertRaises(AssistantError) as caught:
+            self.listener.listen()
+        self.assertNotIn("private", str(caught.exception))
