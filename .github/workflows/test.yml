@@ -16,10 +16,10 @@ jobs:
       matrix:
         python: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -42,10 +42,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -55,9 +55,17 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Test keyboard flow and mobile layout without credentials
         run: python scripts/check_browser.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: friday-screenshots
           path: artifacts/*.png
           if-no-files-found: error
           retention-days: 7
+      - name: Export the three keyless screenshots for README review
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/friday-assistant-upgrade'
+        run: |
+          for shot in welcome conversation mobile-dark; do
+            echo "START-PNG-$shot"
+            base64 -w 120 "artifacts/$shot.png"
+            echo "END-PNG-$shot"
+          done
