@@ -1,47 +1,61 @@
+"""Deepgram speech synthesis and optional in-memory desktop playback."""
+
+import io
+import wave
+
 import requests
-import os
-from dotenv import load_dotenv
-from playsound import playsound
-import uuid
-import time
 
-load_dotenv()
+from config import AssistantError
 
-DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
+URL = "https://api.deepgram.com/v1/speak"
 
 
-def speak(text):
-
-    url = "https://api.deepgram.com/v1/speak?model=aura-asteria-en"
-
-    headers = {
-        "Authorization": f"Token {DEEPGRAM_API_KEY}",
-        "Content-Type": "application/json"
-    }
-
-    payload = {
-        "text": text
-    }
-
-    response = requests.post(url, headers=headers, json=payload)
-
-    if response.status_code != 200:
-
-        print("Voice generation error:", response.text)
-
-        return
-
-    filename = f"friday_{uuid.uuid4().hex}.mp3"
-
-    with open(filename, "wb") as f:
-
-        f.write(response.content)
-
-    time.sleep(0.35)
-
-    playsound(filename)
-
+def synthesize(text: str, key: str) -> bytes:
+    if not key:
+        raise AssistantError("Set DEEPGRAM_API_KEY and restart for spoken replies.")
+    if len(text) > 2000:
+        raise AssistantError("Reply too long for speech. Read the transcript instead.")
     try:
-        os.remove(filename)
-    except:
-        pass
+        response = requests.post(
+            URL,
+            params={"model": "aura-asteria-en", "encoding": "linear16", "container": "wav"},
+            headers={"Authorization": f"Token {key}"},
+            json={"text": text},
+            timeout=(4, 20),
+            allow_redirects=False,
+        )
+        if response.status_code in (401, 403):
+            raise AssistantError("Check DEEPGRAM_API_KEY and restart for spoken replies.")
+        if response.status_code == 429:
+            raise AssistantError("Deepgram rate limit reached. Try again later.")
+        if response.status_code != 200:
+            raise AssistantError("Speech generation failed. Read the transcript instead.")
+        data = response.content
+    except requests.RequestException:
+        raise AssistantError("Deepgram unavailable. Read the transcript instead.") from None
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE" or len(data) <= 44:
+        raise AssistantError("Deepgram returned invalid audio.")
+    return data
+
+
+def speak(text: str, key: str) -> None:
+    data = synthesize(text, key)
+    try:
+        import pyaudio
+
+        with wave.open(io.BytesIO(data), "rb") as audio:
+            player = pyaudio.PyAudio()
+            try:
+                stream = player.open(
+                    format=player.get_format_from_width(audio.getsampwidth()),
+                    channels=audio.getnchannels(), rate=audio.getframerate(), output=True,
+                )
+                try:
+                    while chunk := audio.readframes(2048):
+                        stream.write(chunk)
+                finally:
+                    stream.close()
+            finally:
+                player.terminate()
+    except (ImportError, OSError, ValueError, EOFError, wave.Error):
+        raise AssistantError("Playback failed. Check your output device or use --mute.") from None
