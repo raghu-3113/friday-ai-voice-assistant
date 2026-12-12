@@ -61,11 +61,3 @@ jobs:
           path: artifacts/*.png
           if-no-files-found: error
           retention-days: 7
-      - name: Export the three keyless screenshots for README review
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/friday-assistant-upgrade'
-        run: |
-          for shot in welcome conversation mobile-dark; do
-            echo "START-PNG-$shot"
-            base64 -w 120 "artifacts/$shot.png"
-            echo "END-PNG-$shot"
-          done
