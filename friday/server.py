@@ -7,12 +7,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 
-from config import AssistantError
-from jarvis_brain import Conversation, clean
-from speak import synthesize
-from wake_word import Listener, audio_installed
+from friday.config import AssistantError
+from friday.conversation import Conversation, clean
+from friday.speak import synthesize
+from friday.wake_word import Listener, audio_installed
 
-WEB = Path(__file__).with_name("web")
+WEB = Path(__file__).resolve().parents[1] / "web"
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),

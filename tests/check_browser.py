@@ -7,8 +7,8 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from jarvis_brain import Conversation
-from server import FridayServer
+from friday.conversation import Conversation
+from friday.server import FridayServer
 
 
 def check(page, url: str, output: Path) -> None:

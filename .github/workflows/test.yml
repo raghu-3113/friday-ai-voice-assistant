@@ -75,7 +75,7 @@ jobs:
           python -m pip install -r requirements-core.txt "playwright>=1.50,<2"
           python -m playwright install --with-deps chromium
       - name: Test keyboard flow and mobile layout without credentials
-        run: python scripts/check_browser.py
+        run: python tests/check_browser.py
       - uses: actions/upload-artifact@v6
         with:
           name: friday-screenshots

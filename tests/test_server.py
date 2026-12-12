@@ -4,8 +4,8 @@ from http.client import HTTPConnection
 from threading import Thread
 from unittest.mock import Mock, patch
 
-from jarvis_brain import Conversation
-from server import FridayServer
+from friday.conversation import Conversation
+from friday.server import FridayServer
 
 
 class ServerTests(unittest.TestCase):
@@ -63,7 +63,7 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(json.loads(self.request("/api/listen", "{}")[1])["text"], "Call me Sam")
             self.assertIsNone(self.server.chat.name)
 
-    @patch("server.synthesize", return_value=b"audio")
+    @patch("friday.server.synthesize", return_value=b"audio")
     def test_speech_only_for_last_reply(self, synthesize):
         self.request("/api/ask", '{"text":"hello"}')
         self.assertEqual(self.request("/api/speech", "{}"), (200, b"audio"))

@@ -4,10 +4,10 @@ import argparse
 import logging
 import sys
 
-from config import AssistantError, Settings
-from jarvis_brain import Conversation, available_models, groq_completion
-from speak import speak
-from wake_word import Listener, after_wake, audio_installed
+from friday.config import AssistantError, Settings
+from friday.conversation import Conversation, available_models, groq_completion
+from friday.speak import speak
+from friday.wake_word import Listener, after_wake, audio_installed
 
 
 def voice_input(listener: Listener, wake: bool) -> str:
@@ -100,7 +100,7 @@ def main() -> int:
     chat = Conversation(groq_completion(settings) if settings.groq_key else None)
     try:
         if args.web:
-            from server import serve
+            from friday.server import serve
             serve(chat, "" if args.mute else settings.voice_key)
         else:
             conversation_loop(chat, settings, args)

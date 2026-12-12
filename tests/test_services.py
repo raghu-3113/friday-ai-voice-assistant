@@ -8,9 +8,9 @@ import httpx
 import requests
 from groq import APIStatusError
 
-from config import AssistantError, Settings
-from jarvis_brain import available_models, groq_completion
-from speak import speak, synthesize
+from friday.config import AssistantError, Settings
+from friday.conversation import available_models, groq_completion
+from friday.speak import speak, synthesize
 
 
 def wav_bytes():
@@ -83,7 +83,7 @@ class ServiceTests(unittest.TestCase):
             groq_completion(Settings())([])
         self.assertNotIn("private", str(caught.exception))
 
-    @patch("speak.requests.post")
+    @patch("friday.speak.requests.post")
     def test_voice_errors(self, post):
         with self.assertRaises(AssistantError):
             synthesize("Hello", "")
@@ -99,7 +99,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["timeout"], (4, 20))
         self.assertFalse(post.call_args.kwargs["allow_redirects"])
 
-    @patch("speak.requests.post")
+    @patch("friday.speak.requests.post")
     def test_cleanup_after_playback_failure(self, post):
         post.return_value = Mock(status_code=200, content=wav_bytes())
         audio = MagicMock()
@@ -115,7 +115,7 @@ class ServiceTests(unittest.TestCase):
 class RecognitionTests(unittest.TestCase):
     def setUp(self):
         import speech_recognition as sr
-        from wake_word import Listener
+        from friday.wake_word import Listener
 
         self.sr = sr
         with patch.object(sr, "Microphone"), patch.object(sr, "Recognizer", autospec=True):

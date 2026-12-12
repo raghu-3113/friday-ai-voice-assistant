@@ -1,76 +1,153 @@
 # Friday AI Voice Assistant
 
-Friday is a personal assistant for a single computer. Speak a question, edit a dictated message in the browser, or use the terminal. Friday handles a small set of commands locally so you can demonstrate the conversation flow without an account, audio hardware or API credits.
+Friday is a Python assistant you can talk to from a terminal or a local browser. You can edit a dictated question before sending it, ask follow-up questions and listen to the answer. Try local commands without an account, then add your own keys for AI answers and speech.
 
-![Friday in Chromium showing the local commands, voice controls and message field](docs/images/welcome.png)
+[Install](#installation) · [Set up keys](#api-keys) · [Run Friday](#run-friday) · [Project files](#project-files) · [Tests](#tests)
 
-[Name recall in a conversation](docs/images/conversation.png) · [Mobile dark theme](docs/images/mobile-dark.png) · [Engineering notes](docs/engineering.md)
+![Friday in a desktop browser with voice controls, command shortcuts and a message field](docs/images/welcome.png)
 
-## Try it without credentials
+[Conversation example](docs/images/conversation.png) · [Mobile layout in dark mode](docs/images/mobile-dark.png) · [Engineering notes](docs/engineering.md)
 
-Use Python 3.11 or 3.12. From the repository directory, create an isolated environment.
+## Progress since the first version
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-# Windows PowerShell users can activate with .\.venv\Scripts\Activate.ps1 instead
-python -m pip install -r requirements-core.txt
-python main.py --web
+The [original roadmap](https://github.com/raghu-3113/friday-ai-voice-assistant/blob/cbb697060d235a3ef6fe06814d8d0415d87a3f34/README.md#future-improvements) listed four goals. Here is what you can try today.
+
+| Goal | Status | How to try it |
+| --- | --- | --- |
+| Graphical interface | Implemented | Run `python main.py --web` for editable dictation, keyboard input and optional playback. The interface follows your system theme. |
+| Better wake word detection | Improved | Run `python main.py --wake`. Say “Friday, what time is it?” or say “Jarvis” and pause. “It is Friday” won't activate it. Recognition still uses Google. |
+| Conversation memory | Improved | Introduce yourself, ask Friday to recall your name, then reset. The session also keeps up to eight successful AI exchanges for follow-ups. Memory clears on shutdown. |
+| Multiple languages | Planned | Speech recognition currently uses US English. |
+
+## Installation
+
+### 1. Get the code
+
+Install [Git](https://git-scm.com/downloads) and [Python](https://www.python.org/downloads/). Python 3.12 is recommended. Python 3.11 is also tested on Linux.
+
+```sh
+git clone https://github.com/raghu-3113/friday-ai-voice-assistant.git
+cd friday-ai-voice-assistant
 ```
 
-Open **http://127.0.0.1:8765** on the same computer. Try these in sequence.
+Already have the project? Open a terminal in the folder containing `main.py`. Keep your existing `.env` file.
 
-| Enter | Expected behavior |
-| --- | --- |
-| My name is Sam | Friday learns a name for this session. |
-| What's my name? | Friday recalls Sam without calling a model. |
-| What time is it? | Friday reads the computer's local clock. |
-| Reset memory | Friday clears the name, AI context and visible web conversation. |
-| What's my name? | Friday asks for an introduction again. |
+### 2. Create a virtual environment
 
-Use **Ctrl+C** in the terminal to stop the server. Restart with `python main.py --text` for a keyboard-only console.
+Choose the commands for your terminal. Keep that terminal open for the remaining steps.
 
-## Voice and AI setup
+**Windows Command Prompt (CMD)**
 
-For desktop microphone input and speaker playback, install the full dependencies. On Debian or Ubuntu, install `portaudio19-dev` and the Python development headers first. On macOS use `brew install portaudio`. On Windows, use 64-bit Python 3.12 for microphone support. [PyAudio 0.2.14](https://pypi.org/project/PyAudio/0.2.14/#files) has a Windows wheel for Python 3.12 and none for 3.14. If pip asks for Microsoft Visual C++, avoid compiling by using a dedicated environment from PowerShell.
+```bat
+py -3.12 -m venv .venv312
+.venv312\Scripts\activate.bat
+```
+
+**Windows PowerShell**
 
 ```powershell
-# If Python 3.12 is missing, install it with winget install -e --id Python.Python.3.12
 py -3.12 -m venv .venv312
-.\.venv312\Scripts\python.exe -m pip install --only-binary=PyAudio -r requirements.txt
-.\.venv312\Scripts\python.exe main.py --check
-.\.venv312\Scripts\python.exe main.py --web
+.\.venv312\Scripts\Activate.ps1
 ```
 
-Use that same interpreter for all commands below. For other systems, install in your activated environment.
+Use 64-bit Python 3.12 on Windows. If it is missing, run `winget install -e --id Python.Python.3.12` and reopen the terminal. If PowerShell blocks activation, use CMD or replace `python` below with `.\.venv312\Scripts\python.exe`.
 
-```bash
-python -m pip install -r requirements.txt
+**macOS or Linux**
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+Check the active interpreter with `python -c "import sys; print(sys.executable)"`. Its path should include the environment you just created.
+
+### 3. Install dependencies
+
+For **keyboard input and browser playback**, start with the smaller install. You can add microphone support later.
+
+```sh
+python -m pip install -r requirements-core.txt
+```
+
+For **microphone input and desktop audio**, install the full requirements instead. They include the core packages.
+
+| System | Audio setup |
+| --- | --- |
+| Windows | Run `python -m pip install --only-binary=PyAudio -r requirements.txt`. [PyAudio 0.2.14](https://pypi.org/project/PyAudio/0.2.14/#files) provides a Windows wheel for Python 3.12. |
+| macOS | Run `brew install portaudio`, then `python -m pip install -r requirements.txt`. |
+| Debian or Ubuntu | Run `sudo apt install portaudio19-dev python3-dev build-essential`, then `python -m pip install -r requirements.txt`. Use development headers matching your Python version. |
+
+### 4. Check the installation
+
+```sh
 python -m pip check
 python main.py --check
 ```
 
-To enable remote answers or spoken replies, copy [.env.example](.env.example) to `.env` beside `main.py` and set only the keys you need. An existing environment variable takes precedence. Restart Friday after editing. Keep credentials out of commits, logs and screenshots.
+Missing keys are expected on a fresh installation. The core install can show “Audio modules: absent”. This check reports configuration only. It does not use API credits or test hardware.
 
-| Setting | Purpose |
+## API keys
+
+**Each person runs their own copy.** Skip this section to try [local commands](#run-friday). You can add either provider independently.
+
+1. Create a key in the [Groq console](https://console.groq.com/keys) for general AI questions. For spoken replies, create a project key with speech synthesis access in the [Deepgram console](https://console.deepgram.com/).
+2. Copy [`.env.example`](.env.example) to a file named `.env` next to `main.py`. If you already have one, edit it in place.
+
+   | Terminal | Create the file only if missing |
+   | --- | --- |
+   | Windows CMD | `if not exist .env copy .env.example .env` |
+   | PowerShell | `if (!(Test-Path .env)) { Copy-Item .env.example .env }` |
+   | macOS or Linux | `cp -n .env.example .env` |
+
+3. Open `.env` in a text editor. Paste your own keys after the equals signs. Leave unused keys blank.
+
+   ```dotenv
+   GROQ_API_KEY=
+   GROQ_MODEL=openai/gpt-oss-20b
+   DEEPGRAM_API_KEY=
+   ```
+
+4. Save the file and restart Friday. Existing environment variables take precedence. To check the Groq catalog without sending a prompt, run `python main.py --list-models`. Choose a chat model your project can access.
+
+Keep `.env` private. Git ignores it. Only the blank template belongs in the repository. Never put a key in browser code, a screenshot or an issue. Each provider applies its own quotas and charges to the account behind the key.
+
+## Run Friday
+
+### 1. Start the app
+
+```sh
+python main.py --web
+```
+
+Open **http://127.0.0.1:8765** on the same computer. Leave the terminal running.
+
+### 2. Try a conversation
+
+| Try this | What to expect |
 | --- | --- |
-| `GROQ_API_KEY` | Enable general questions using Groq chat completions. |
-| `GROQ_MODEL` | Defaults to `openai/gpt-oss-20b`. Choose an available chat model on your account if needed. |
-| `DEEPGRAM_API_KEY` | Enable Deepgram Aura speech output. Unset it or use `--mute` for text replies. |
+| Type “My name is Sam”, then “What's my name?” | Friday recalls Sam locally. Click **Reset** and ask again to confirm it forgot. |
+| With Groq configured, ask “Why is the sky blue?” | Look for **Friday · Groq** above the answer. A general question tests the AI connection. |
+| With Deepgram configured, click **Reset**, enable **Voice** and choose **Local time**. | Friday reads the time aloud. This tests speech without a Groq request. |
+| With the full install, click the microphone beside an empty input and say “What time is it?” | Review the transcript before clicking Send. |
 
-**Upgrading an existing installation** · Groq [retired Llama 3.1 8B Instant for free and developer accounts](https://console.groq.com/docs/deprecations). Update the old line in your existing `.env` to `GROQ_MODEL=openai/gpt-oss-20b`. Check for a conflicting system variable, then restart Friday. Run `python main.py --list-models` to request the Groq catalog without sending a prompt. The catalog includes non-chat models and cannot guarantee project permissions. Friday keeps explicit model choices and never silently resends a prompt to another model.
+### 3. Stop or switch modes
 
-The providers may have quotas or usage charges. `--check` checks whether keys and audio modules are present. It does not validate credentials, device access or provider availability.
+Press **Ctrl+C** in the terminal to stop the browser server. To start again later, open the project folder, repeat the activation command in step 2 and run the command for your preferred mode.
 
-| Command | Input and output |
+| Command | Mode |
 | --- | --- |
-| `python main.py` | Microphone conversation. Spoken replies when Deepgram is configured. Falls back to typing on input errors. |
-| `python main.py --wake` | Begin each turn with “Friday” or “Jarvis”. Say “Friday, what time is it?” or pause after the name. |
-| `python main.py --mute` | Use the microphone and read replies in the terminal. |
-| `python main.py --web` | Type or click the microphone, review the words and send. Playback starts off. Enable it with the voice control. |
-| `python main.py --text` | Keyboard and text only. General questions still use Groq if configured. |
+| `python main.py --text` | Keyboard conversation in the terminal |
+| `python main.py` | Microphone conversation with automatic playback when Deepgram is configured |
+| `python main.py --mute` | Microphone input with text replies |
+| `python main.py --wake` | Say “Friday” or “Jarvis” before each turn |
 
-Say or type **help** for examples. **Goodbye**, **end chat**, **stop Friday** and **stop Jarvis** clear memory and exit the CLI. In the browser they clear the conversation and leave the server ready for a new session.
+Type or say **help** for examples. **Goodbye** clears memory and exits the CLI. In the browser it clears the conversation and keeps the server running.
+
+## Troubleshooting
+
+- **PyAudio won't install on Windows.** Check `python --version`. If it shows 3.14, activate the 3.12 environment in the correct shell. You can also invoke `.\.venv312\Scripts\python.exe` directly.
+- **Groq can't access the model.** Groq [retired Llama 3.1 8B Instant for free and developer accounts](https://console.groq.com/docs/deprecations). Update old copies of `.env` to `GROQ_MODEL=openai/gpt-oss-20b`, check project permissions and restart.
+- **No voice input or output.** Run `python main.py --check` in the same terminal. Check microphone permissions for Python, the default audio devices and the browser's playback permissions. The microphone button is disabled while a draft is present.
 
 ## How a turn works
 
@@ -99,17 +176,19 @@ The Python session matches complete commands before sending other questions to t
 - This is a **local, single-user application**. All tabs share one server session. The microphone belongs to the machine running Python. Use one tab and reset between users. Keep the server on loopback. It has no user authentication or tenant isolation.
 - Generated answers can be wrong. Friday has no live search, device control or access to calendars. Verify important answers independently.
 
-## Project layout
+## Project files
 
-| Path | Responsibility |
+| Path | What's inside |
 | --- | --- |
-| [main.py](main.py), [config.py](config.py) | Startup, configuration, CLI controls and fallback behavior |
-| [jarvis_brain.py](jarvis_brain.py) | Local intent handling, session state and Groq requests |
-| [wake_word.py](wake_word.py), [speak.py](speak.py) | Microphone capture, wake matching, speech synthesis and playback |
-| [server.py](server.py), [web/](web/) | Loopback HTTP endpoints and accessible HTML, CSS and JavaScript controls |
-| [tests/](tests/), [scripts/](scripts/), [CI](.github/workflows/test.yml) | Offline tests, Chromium checks and screenshot capture |
+| [main.py](main.py) | Start here for all run modes. |
+| [friday/](friday/) | [Conversation and AI](friday/conversation.py), [microphone and wake words](friday/wake_word.py), [speech output](friday/speak.py), [local server](friday/server.py) and [configuration](friday/config.py). |
+| [web/](web/) | HTML, CSS and JavaScript for the browser interface. |
+| [tests/](tests/) | Python tests and a Chromium walkthrough. |
+| [docs/](docs/) | Screenshots, design decisions and a demo guide. |
+| [Core dependencies](requirements-core.txt) and [full dependencies](requirements.txt) | Install with or without desktop audio. |
+| [GitHub Actions](.github/workflows/test.yml) | Automated checks for Linux, Windows and Chromium. |
 
-## Verification
+## Tests
 
 Install the full dependencies before running the Python suite.
 
@@ -117,10 +196,10 @@ Install the full dependencies before running the Python suite.
 python -m unittest discover -s tests -v
 python -m pip install "playwright>=1.50,<2"
 python -m playwright install chromium
-python scripts/check_browser.py
+python tests/check_browser.py
 ```
 
-The test suite uses simulated providers and exercises real loopback HTTP requests. The browser check uses a fresh credential-free session, checks name recall, reset and error recovery, and saves desktop and mobile PNGs in `artifacts/`. CI runs the Python suite on 3.11 and 3.12 and uploads screenshots for seven days. See the [engineering notes](docs/engineering.md) for the manual audio checklist, tradeoffs and interview guide.
+The test suite uses simulated providers and exercises real loopback HTTP requests. The browser check uses a fresh credential-free session, checks name recall, reset and error recovery, and saves desktop and mobile PNGs in `artifacts/`. CI runs the Python suite on Linux (3.11 and 3.12) and Windows (3.12) and uploads screenshots for seven days. See the [engineering notes](docs/engineering.md) for the manual audio checklist, tradeoffs and interview guide.
 
 ## Next steps
 

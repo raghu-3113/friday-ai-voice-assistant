@@ -1,10 +1,10 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from config import AssistantError, Settings
-from jarvis_brain import MAX_INPUT, MAX_TURNS, PROMPT, Conversation
+from friday.config import AssistantError, Settings
+from friday.conversation import MAX_INPUT, MAX_TURNS, PROMPT, Conversation
 from main import main, voice_input
-from wake_word import after_wake
+from friday.wake_word import after_wake
 
 
 class ConversationTests(unittest.TestCase):

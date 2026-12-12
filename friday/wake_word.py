@@ -3,7 +3,7 @@
 import re
 from importlib.util import find_spec
 
-from config import AssistantError
+from friday.config import AssistantError
 
 # The library's legacy recognizer defaults to an unencrypted URL.
 GOOGLE_ENDPOINT = "https://www.google.com/speech-api/v2/recognize"

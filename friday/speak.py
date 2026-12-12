@@ -5,7 +5,7 @@ import wave
 
 import requests
 
-from config import AssistantError
+from friday.config import AssistantError
 
 URL = "https://api.deepgram.com/v1/speak"
 

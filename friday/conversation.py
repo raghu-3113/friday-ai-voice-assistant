@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from config import DEFAULT_MODEL, AssistantError, Settings
+from friday.config import DEFAULT_MODEL, AssistantError, Settings
 
 MAX_INPUT = 1200
 MAX_TURNS = 8
