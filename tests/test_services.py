@@ -1,0 +1,80 @@
+import io
+import os
+import unittest
+import wave
+from unittest.mock import MagicMock, Mock, patch
+
+import httpx
+import requests
+from groq import APIStatusError
+
+from config import AssistantError, Settings
+from jarvis_brain import groq_completion
+from speak import speak, synthesize
+
+
+def wav_bytes():
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as writer:
+        writer.setparams((1, 2, 16000, 0, "NONE", ""))
+        writer.writeframes(bytes(32))
+    return buffer.getvalue()
+
+
+class ServiceTests(unittest.TestCase):
+    @patch.dict(os.environ, {"GROQ_API_KEY": "private-example", "DEEPGRAM_API_KEY": "your_api_key_here"})
+    @patch("dotenv.load_dotenv")
+    def test_config_redacts_secrets(self, load):
+        settings = Settings.load()
+        self.assertNotIn("private-example", repr(settings))
+        self.assertEqual(settings.voice_key, "")
+
+    @patch("groq.Groq")
+    def test_model_choice_and_timeout(self, client):
+        create = client.return_value.chat.completions.create
+        create.return_value.choices = [Mock(message=Mock(content="Hello"))]
+        complete = groq_completion(Settings(model="example-model"))
+        self.assertEqual(complete([]), "Hello")
+        self.assertEqual(create.call_args.kwargs["model"], "example-model")
+        self.assertEqual(client.call_args.kwargs["timeout"], 15.0)
+        create.return_value.choices = []
+        with self.assertRaises(AssistantError):
+            complete([])
+
+    @patch("groq.Groq")
+    def test_rate_limit_redacts_response(self, client):
+        response = httpx.Response(429, request=httpx.Request("POST", "https://example.org"))
+        client.return_value.chat.completions.create.side_effect = APIStatusError(
+            "private", response=response, body=None
+        )
+        with self.assertRaisesRegex(AssistantError, "rate limit") as caught:
+            groq_completion(Settings())([])
+        self.assertNotIn("private", str(caught.exception))
+
+    @patch("speak.requests.post")
+    def test_voice_errors(self, post):
+        with self.assertRaises(AssistantError):
+            synthesize("Hello", "")
+        post.assert_not_called()
+        for status in (200, 401, 429, 500):
+            post.return_value = Mock(status_code=status, content=b"private")
+            with self.assertRaises(AssistantError) as caught:
+                synthesize("Hello", "example")
+            self.assertNotIn("private", str(caught.exception))
+        post.side_effect = requests.Timeout("private")
+        with self.assertRaises(AssistantError):
+            synthesize("Hello", "example")
+        self.assertEqual(post.call_args.kwargs["timeout"], (4, 20))
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])
+
+    @patch("speak.requests.post")
+    def test_cleanup_after_playback_failure(self, post):
+        post.return_value = Mock(status_code=200, content=wav_bytes())
+        audio = MagicMock()
+        player = audio.PyAudio.return_value
+        stream = player.open.return_value
+        stream.write.side_effect = OSError("device disconnected")
+        with patch.dict("sys.modules", {"pyaudio": audio}), self.assertRaises(AssistantError):
+            speak("Hello", "example")
+        stream.close.assert_called_once()
+        player.terminate.assert_called_once()

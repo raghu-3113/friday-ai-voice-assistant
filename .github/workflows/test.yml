@@ -34,5 +34,30 @@ jobs:
           python -c "import dotenv, groq, pyaudio, requests, speech_recognition"
           python -m unittest discover -s tests -v
           python main.py --check
+          set -o pipefail
           printf 'My name is Sam\nWhat is my name?\ngoodbye\n' | python main.py --text | grep -F 'Your name is Sam.'
           node --check web/app.js
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install browser test tools
+        run: |
+          python -m pip install -r requirements-core.txt "playwright>=1.50,<2"
+          python -m playwright install --with-deps chromium
+      - name: Test keyboard flow and mobile layout without credentials
+        run: python scripts/check_browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: friday-screenshots
+          path: artifacts/*.png
+          if-no-files-found: error
+          retention-days: 7
