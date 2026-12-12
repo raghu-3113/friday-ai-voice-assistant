@@ -20,7 +20,7 @@ The original eight-file project had a working concept with separate Python files
 
 **Why split local commands from model inference?** Reading the clock or resetting memory requires predictable behavior. Exact command matching also prevents a request such as “translate goodbye” from exiting the assistant. The tradeoff is limited phrasing. Unrecognized requests can go to Groq when enabled.
 
-**Why eight turns?** Eight turns give a simple retention limit. The optimal size is unmeasured. Each input is limited to 1,200 characters and generated output to 180 tokens. Turn count alone cannot guarantee a model's token budget. A future evaluation could compare task completion and input tokens for several window sizes.
+**Why eight turns?** Eight turns give a simple retention limit. The optimal size is unmeasured. Each input is limited to 1,200 characters. GPT-OSS has a 768-token budget including reasoning. Other models use 180 tokens. Turn count alone cannot guarantee a model's token budget. A future evaluation could compare task completion and input tokens for several window sizes.
 
 **What happens during failure?** Silence or unintelligible audio does not become a prompt. A microphone or recognition failure switches the CLI to keyboard mode. A failed completion leaves the previous history intact. The browser retains the draft after a failed text request. A playback error leaves the response readable.
 

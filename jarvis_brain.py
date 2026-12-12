@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from config import AssistantError, Settings
+from config import DEFAULT_MODEL, AssistantError, Settings
 
 MAX_INPUT = 1200
 MAX_TURNS = 8
@@ -45,25 +45,55 @@ def clean(text: str) -> str:
     ).split())
 
 
+def available_models(settings: Settings) -> list[str]:
+    """Ask Groq for its catalog only when requested. Do not generate a completion."""
+    from groq import APIError, APIStatusError, Groq
+
+    if not settings.groq_key:
+        raise AssistantError("Set GROQ_API_KEY before listing models.")
+    try:
+        with Groq(api_key=settings.groq_key, timeout=10.0, max_retries=0) as client:
+            return sorted(model.id for model in client.models.list().data)
+    except APIStatusError as exc:
+        if exc.status_code == 401:
+            raise AssistantError("Groq rejected GROQ_API_KEY. Check your key.") from None
+        raise AssistantError(f"Groq model lookup failed (HTTP {exc.status_code}).") from None
+    except APIError:
+        raise AssistantError("Could not reach Groq to list models. Check your connection.") from None
+
+
 def groq_completion(settings: Settings) -> Callable[[list[dict]], str]:
     """Reuse a single client. Only make requests for non-local questions."""
     from groq import APIConnectionError, APIError, APIStatusError, Groq
 
     client = Groq(api_key=settings.groq_key, timeout=15.0, max_retries=0)
 
+    options = {"max_completion_tokens": 180}
+    if settings.model in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}:
+        # The completion budget includes reasoning tokens. Send only the answer to speech.
+        options = {"max_completion_tokens": 768, "reasoning_effort": "low", "include_reasoning": False}
+
     def complete(messages: list[dict]) -> str:
         try:
             result = client.chat.completions.create(
-                model=settings.model, messages=messages, max_tokens=180, temperature=0.3
+                model=settings.model, messages=messages, temperature=0.3, **options
             )
         except APIConnectionError:
             raise AssistantError("Groq is unreachable. Check your connection and retry.") from None
         except APIStatusError as exc:
+            body = exc.body if isinstance(exc.body, dict) else {}
+            error = body.get("error", body)
+            code = error.get("code") if isinstance(error, dict) else None
+            if exc.status_code == 404 or code in ("model_decommissioned", "model_not_found"):
+                suggestion = "" if settings.model == DEFAULT_MODEL else f"Try GROQ_MODEL={DEFAULT_MODEL} in .env. "
+                raise AssistantError(
+                    "Groq could not access the configured model. " + suggestion
+                    + "Run python main.py --list-models, check your project permissions and restart Friday."
+                ) from None
             reasons = {
                 400: "Check GROQ_MODEL and the size of your question.",
                 401: "Check GROQ_API_KEY and restart Friday.",
                 403: "Check your Groq permissions.",
-                404: "Check GROQ_MODEL and restart Friday.",
                 429: "Groq rate limit reached. Try again later.",
             }
             raise AssistantError(reasons.get(exc.status_code, "Groq request failed. Retry later.")) from None

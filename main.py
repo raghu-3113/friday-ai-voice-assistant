@@ -5,7 +5,7 @@ import logging
 import sys
 
 from config import AssistantError, Settings
-from jarvis_brain import Conversation, groq_completion
+from jarvis_brain import Conversation, available_models, groq_completion
 from speak import speak
 from wake_word import Listener, after_wake, audio_installed
 
@@ -72,11 +72,25 @@ def main() -> int:
     modes.add_argument("--text", action="store_true", help="type commands without audio")
     modes.add_argument("--wake", action="store_true", help="require Friday or Jarvis before each turn")
     modes.add_argument("--web", action="store_true", help="serve the local browser interface")
+    modes.add_argument("--list-models", action="store_true", help="query Groq for model IDs without sending a prompt")
     modes.add_argument("--check", action="store_true", help="show configuration without contacting providers")
     parser.add_argument("--mute", action="store_true", help="disable spoken replies")
     args = parser.parse_args()
     logging.basicConfig(format="%(levelname)s  %(message)s", level=logging.WARNING)
     settings = Settings.load()
+    if args.list_models:
+        try:
+            models = available_models(settings)
+        except AssistantError as exc:
+            logging.error("%s", exc)
+            return 1
+        print("Groq catalog (includes non-chat models, subject to project permissions):")
+        for model in models:
+            print(model, "(configured)" if model == settings.model else "")
+        if settings.model not in models:
+            print("Configured model missing. Update GROQ_MODEL in .env and restart Friday.")
+            return 1
+        return 0
     if args.check:
         print("Groq key:", "configured" if settings.groq_key else "absent")
         print("Deepgram key:", "configured" if settings.voice_key else "absent")

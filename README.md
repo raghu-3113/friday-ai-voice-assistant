@@ -32,7 +32,17 @@ Use **Ctrl+C** in the terminal to stop the server. Restart with `python main.py 
 
 ## Voice and AI setup
 
-For desktop microphone input and speaker playback, install the full dependencies. On Debian or Ubuntu, install `portaudio19-dev` and the Python development headers first. On macOS use `brew install portaudio`. On Windows use a Python version with a PyAudio wheel.
+For desktop microphone input and speaker playback, install the full dependencies. On Debian or Ubuntu, install `portaudio19-dev` and the Python development headers first. On macOS use `brew install portaudio`. On Windows, use 64-bit Python 3.12 for microphone support. [PyAudio 0.2.14](https://pypi.org/project/PyAudio/0.2.14/#files) has a Windows wheel for Python 3.12 and none for 3.14. If pip asks for Microsoft Visual C++, avoid compiling by using a dedicated environment from PowerShell.
+
+```powershell
+# If Python 3.12 is missing, install it with winget install -e --id Python.Python.3.12
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\python.exe -m pip install --only-binary=PyAudio -r requirements.txt
+.\.venv312\Scripts\python.exe main.py --check
+.\.venv312\Scripts\python.exe main.py --web
+```
+
+Use that same interpreter for all commands below. For other systems, install in your activated environment.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -45,8 +55,10 @@ To enable remote answers or spoken replies, copy [.env.example](.env.example) to
 | Setting | Purpose |
 | --- | --- |
 | `GROQ_API_KEY` | Enable general questions using Groq chat completions. |
-| `GROQ_MODEL` | Defaults to `llama-3.1-8b-instant`. Choose an available chat model on your account if needed. |
+| `GROQ_MODEL` | Defaults to `openai/gpt-oss-20b`. Choose an available chat model on your account if needed. |
 | `DEEPGRAM_API_KEY` | Enable Deepgram Aura speech output. Unset it or use `--mute` for text replies. |
+
+**Upgrading an existing installation** · Groq [retired Llama 3.1 8B Instant for free and developer accounts](https://console.groq.com/docs/deprecations). Update the old line in your existing `.env` to `GROQ_MODEL=openai/gpt-oss-20b`. Check for a conflicting system variable, then restart Friday. Run `python main.py --list-models` to request the Groq catalog without sending a prompt. The catalog includes non-chat models and cannot guarantee project permissions. Friday keeps explicit model choices and never silently resends a prompt to another model.
 
 The providers may have quotas or usage charges. `--check` checks whether keys and audio modules are present. It does not validate credentials, device access or provider availability.
 
@@ -77,7 +89,7 @@ flowchart LR
     TTS --> Audio[PyAudio or browser playback]
 ```
 
-The Python session matches complete commands before sending other questions to the model. Explicit introductions such as “Call me Sam” set the name. Ambiguous statements such as “I'm tired” are treated as general prompts. Only successful AI turns enter the eight-pair context window. The local name is separate and is never inserted into the system prompt. The model generates short answers with temperature 0.3 and a 180-token output limit. There is no training dataset or locally trained model.
+The Python session matches complete commands before sending other questions to the model. Explicit introductions such as “Call me Sam” set the name. Ambiguous statements such as “I'm tired” are treated as general prompts. Only successful AI turns enter the eight-pair context window. The local name is separate and is never inserted into the system prompt. The model generates short answers with temperature 0.3 and a 768-token completion budget for GPT-OSS (including reasoning), or 180 tokens for other models. There is no training dataset or locally trained model.
 
 ## Privacy and deployment limits
 

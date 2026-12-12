@@ -9,7 +9,7 @@ import requests
 from groq import APIStatusError
 
 from config import AssistantError, Settings
-from jarvis_brain import groq_completion
+from jarvis_brain import available_models, groq_completion
 from speak import speak, synthesize
 
 
@@ -30,12 +30,44 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(settings.voice_key, "")
 
     @patch("groq.Groq")
+    def test_default_uses_gpt_oss_voice_settings(self, client):
+        create = client.return_value.chat.completions.create
+        create.return_value.choices = [Mock(message=Mock(content="Answer"))]
+        self.assertEqual(groq_completion(Settings())([]), "Answer")
+        self.assertEqual(create.call_args.kwargs["model"], "openai/gpt-oss-20b")
+        self.assertEqual(create.call_args.kwargs["reasoning_effort"], "low")
+        self.assertFalse(create.call_args.kwargs["include_reasoning"])
+
+    @patch("groq.Groq")
+    def test_model_lookup_does_not_generate_an_answer(self, client):
+        api = client.return_value.__enter__.return_value
+        api.models.list.return_value.data = [Mock(id="z"), Mock(id="a")]
+        self.assertEqual(available_models(Settings(groq_key="example")), ["a", "z"])
+        api.chat.completions.create.assert_not_called()
+        with self.assertRaisesRegex(AssistantError, "GROQ_API_KEY"):
+            available_models(Settings())
+
+    @patch("groq.Groq")
+    def test_retired_model_gives_migration_steps_without_retry(self, client):
+        create = client.return_value.chat.completions.create
+        for status in (400, 404):
+            response = httpx.Response(status, request=httpx.Request("POST", "https://example.org"))
+            create.side_effect = APIStatusError(
+                "private", response=response, body={"code": "model_decommissioned"} if status == 400 else None
+            )
+            with self.assertRaisesRegex(AssistantError, "GROQ_MODEL=openai/gpt-oss-20b") as caught:
+                groq_completion(Settings(model="llama-3.1-8b-instant"))([])
+            self.assertNotIn("private", str(caught.exception))
+        self.assertEqual(create.call_count, 2)
+
+    @patch("groq.Groq")
     def test_model_choice_and_timeout(self, client):
         create = client.return_value.chat.completions.create
         create.return_value.choices = [Mock(message=Mock(content="Hello"))]
         complete = groq_completion(Settings(model="example-model"))
         self.assertEqual(complete([]), "Hello")
         self.assertEqual(create.call_args.kwargs["model"], "example-model")
+        self.assertNotIn("reasoning_effort", create.call_args.kwargs)
         self.assertEqual(client.call_args.kwargs["timeout"], 15.0)
         create.return_value.choices = []
         with self.assertRaises(AssistantError):
